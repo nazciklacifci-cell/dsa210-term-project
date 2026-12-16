@@ -26,6 +26,25 @@ from email.utils import getaddresses, parsedate_to_datetime
 
 ISTANBUL = timezone(timedelta(hours=3))
 
+# Our side of the conversation: every university address.
+# - MY_ADDRESS: my personal university address
+# - SHARED_ACCOUNT: the club sponsorship account, which I use
+# - any other @sabanciuniv.edu address: a sponsorship team member sending an
+#   email I drafted (I manage the team as VP of Organization)
+MY_ADDRESS = "naz.ciklacifci@sabanciuniv.edu"
+SHARED_ACCOUNT = "sponsorluk.eik@sabanciuniv.edu"
+CLUB_DOMAIN = "sabanciuniv.edu"
+
+
+def sender_type(msg):
+    """Who sent this message on our side? (names are never stored)"""
+    addr = msg["from"][0][1].lower() if msg["from"] else ""
+    if addr == MY_ADDRESS:
+        return "naz"
+    if addr == SHARED_ACCOUNT:
+        return "shared_account"
+    return "teammate"
+
 # Replies that are not written by a person: we do not count them as a reply.
 AUTO_REPLY_PATTERNS = re.compile(
     r"(automatic reply|auto.?reply|otomatik (yan[ıi]t|cevap)|out of (the )?office|"
@@ -107,11 +126,11 @@ def is_auto(msg, sender):
     return bool(AUTO_REPLY_PATTERNS.search(msg["subject"]) or AUTO_SENDERS.search(sender))
 
 
-def company_key(addresses, my_address):
-    """Identify the company by the recipient's domain."""
+def company_key(addresses):
+    """Identify the company by the first recipient outside the university."""
     for _, addr in addresses:
         addr = addr.lower()
-        if not addr or addr == my_address or "@" not in addr:
+        if not addr or "@" not in addr or addr.endswith("@" + CLUB_DOMAIN):
             continue
         domain = addr.split("@")[1]
         return addr if domain in FREE_DOMAINS else domain
@@ -122,10 +141,6 @@ def company_key(addresses, my_address):
 # STEP 2: group messages into conversations and compute features
 # ---------------------------------------------------------------------------
 def build_rows(messages):
-    # My address = the address that appears most often as sender.
-    senders = Counter(a.lower() for m in messages for _, a in m["from"] if a)
-    my_address = senders.most_common(1)[0][0]
-    print(f"Detected your address as: {my_address}")
 
     threads = defaultdict(list)
     for m in messages:
@@ -138,14 +153,14 @@ def build_rows(messages):
     rows, company_ids, skipped = [], {}, Counter()
     for msgs in threads.values():
         msgs.sort(key=lambda m: m["dt"])
-        mine = lambda m: any(a.lower() == my_address for _, a in m["from"])
+        ours = lambda m: any(a.lower().endswith("@" + CLUB_DOMAIN) for _, a in m["from"])
 
-        if not mine(msgs[0]):
+        if not ours(msgs[0]):
             skipped["started_by_company"] += 1
             continue
 
         first = msgs[0]
-        company = company_key(first["to"], my_address)
+        company = company_key(first["to"])
         if company is None:
             skipped["no_recipient"] += 1
             continue
@@ -153,7 +168,7 @@ def build_rows(messages):
         my_emails, reply = [first], None
         for m in msgs[1:]:
             sender = m["from"][0][1].lower() if m["from"] else ""
-            if mine(m):
+            if ours(m):
                 if reply is None:
                     my_emails.append(m)        # a follow-up before any reply
             elif reply is None and not is_auto(m, sender):
@@ -166,6 +181,7 @@ def build_rows(messages):
         row = {
             "company_id": company_ids[company],
             "first_sent": first["dt"].strftime("%Y-%m-%d %H:%M"),
+            "sent_by": sender_type(first),
             "weekday": first["dt"].strftime("%A"),
             "hour": first["dt"].hour,
             "month": first["dt"].strftime("%Y-%m"),
