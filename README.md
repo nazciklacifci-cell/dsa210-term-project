@@ -1,4 +1,3 @@
-# dsa210-term-project
 
 # What Gets a Reply? Analyzing My Sponsorship Outreach Emails
 
@@ -11,6 +10,7 @@ whether a company replies, and how fast.
 ## Data
 - Source: my personal Gmail, exported with Google Takeout
 - Size: ~228 email threads with companies
+- Period: 15 August 2026 – 15 December 2026
 - Privacy: raw emails are NOT shared in this repo. Company names and email
   addresses are replaced with anonymous IDs (Company_001, Company_002, ...).
   Only an anonymized table (date, time, reply yes/no, reply delay, etc.) is used.
