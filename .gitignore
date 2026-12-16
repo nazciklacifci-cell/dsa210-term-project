@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Private project data (never upload)
+*.mbox
+PRIVATE_company_map.csv
