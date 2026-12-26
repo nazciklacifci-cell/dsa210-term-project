@@ -48,6 +48,6 @@ python3 parse_mbox.py "path/to/file.mbox" output_folder
 ## Plan
 - [x] Export emails with Google Takeout
 - [x] Extract features into an anonymized CSV
-- [ ] Exploratory data analysis and visualizations
+- [x] Exploratory data analysis and visualizations (see [eda.ipynb](eda.ipynb))
 - [ ] Hypothesis tests
 - [ ] Results and conclusions
